@@ -1,0 +1,10 @@
+# --- GOAL ---
+geometry_msgs/Pose pick_pose   # start pose: move here and grip
+geometry_msgs/Pose drop_pose   # end pose: move here and release
+---
+# --- RESULT ---
+bool success                   # true if the full sequence completed
+---
+# --- FEEDBACK ---
+int32 distance                 # Euclidean distance (mm) to current target
+int8 status                    # 0=moving to object, 1=gripping, 2=moving object, 3=dropping

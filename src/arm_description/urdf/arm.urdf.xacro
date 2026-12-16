@@ -1,0 +1,130 @@
+<?xml version="1.0"?>
+<!-- 4-DOF arm + gripper. lab:=2 -> Lab 2 dimensions, lab:=3 -> Lab 3 dimensions.
+     Chain: world -> base_link -> joint1 -> link1 -> joint2 -> link2 -> joint3 -> link3
+            -> joint4 -> end_effector -> gripper_joint -> gripper_finger ; tool_tip (fixed)
+     joint1 yaw (+Z). joints 2-4 pitch about -Y so that POSITIVE = UP; all zeros = arm
+     stretched horizontally forward along +X. -->
+<robot name="arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="lab" default="2"/>
+  <xacro:property name="lab" value="$(arg lab)"/>
+  <xacro:property name="base_h" value="${0.08 if int(lab) == 2 else 0.071}"/>
+  <xacro:property name="l1"     value="${0.12 if int(lab) == 2 else 0.10}"/>
+  <xacro:property name="l2"     value="${0.15 if int(lab) == 2 else 0.128}"/>
+  <xacro:property name="l3"     value="${0.09 if int(lab) == 2 else 0.07}"/>
+  <xacro:property name="lg"     value="${0.06 if int(lab) == 2 else 0.11}"/>
+  <xacro:property name="w" value="0.03"/>
+
+  <material name="grey"><color rgba="0.5 0.5 0.55 1"/></material>
+  <material name="blue"><color rgba="0.2 0.4 0.8 1"/></material>
+  <material name="orange"><color rgba="0.95 0.55 0.1 1"/></material>
+  <material name="green"><color rgba="0.2 0.7 0.3 1"/></material>
+
+  <xacro:macro name="box_inertial" params="m x y z ox:=0 oy:=0 oz:=0">
+    <inertial>
+      <origin xyz="${ox} ${oy} ${oz}" rpy="0 0 0"/><mass value="${m}"/>
+      <inertia ixx="${m/12*(y*y+z*z)}" ixy="0" ixz="0" iyy="${m/12*(x*x+z*z)}" iyz="0" izz="${m/12*(x*x+y*y)}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="bar" params="name length mass color">
+    <link name="${name}">
+      <visual><origin xyz="${length/2} 0 0"/><geometry><box size="${length} ${w} ${w}"/></geometry><material name="${color}"/></visual>
+      <collision><origin xyz="${length/2} 0 0"/><geometry><box size="${length} ${w} ${w}"/></geometry></collision>
+      <xacro:box_inertial m="${mass}" x="${length}" y="${w}" z="${w}" ox="${length/2}"/>
+    </link>
+  </xacro:macro>
+
+  <xacro:macro name="rev" params="name parent child xyz axis lower upper">
+    <joint name="${name}" type="revolute">
+      <parent link="${parent}"/><child link="${child}"/>
+      <origin xyz="${xyz}" rpy="0 0 0"/><axis xyz="${axis}"/>
+      <limit lower="${lower}" upper="${upper}" effort="5.0" velocity="3.0"/>
+      <dynamics damping="0.1" friction="0.01"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- world anchor -->
+  <link name="world"/>
+  <joint name="world_fixed" type="fixed"><parent link="world"/><child link="base_link"/></joint>
+
+  <!-- base (height base_h) -->
+  <link name="base_link">
+    <visual><origin xyz="0 0 ${base_h/2}"/><geometry><box size="0.10 0.10 ${base_h}"/></geometry><material name="grey"/></visual>
+    <collision><origin xyz="0 0 ${base_h/2}"/><geometry><box size="0.10 0.10 ${base_h}"/></geometry></collision>
+    <xacro:box_inertial m="0.5" x="0.10" y="0.10" z="${base_h}" oz="${base_h/2}"/>
+  </link>
+
+  <xacro:rev name="joint1" parent="base_link" child="link1" xyz="0 0 ${base_h}" axis="0 0 1" lower="-3.14159" upper="3.14159"/>
+
+  <!-- L1: vertical link, height l1 -->
+  <link name="link1">
+    <visual><origin xyz="0 0 ${l1/2}"/><geometry><cylinder radius="0.02" length="${l1}"/></geometry><material name="blue"/></visual>
+    <collision><origin xyz="0 0 ${l1/2}"/><geometry><cylinder radius="0.02" length="${l1}"/></geometry></collision>
+    <inertial><origin xyz="0 0 ${l1/2}"/><mass value="0.1"/>
+      <inertia ixx="${0.1*(3*0.0004+l1*l1)/12}" ixy="0" ixz="0" iyy="${0.1*(3*0.0004+l1*l1)/12}" iyz="0" izz="${0.1*0.0004/2}"/></inertial>
+  </link>
+
+  <xacro:rev name="joint2" parent="link1" child="link2" xyz="0 0 ${l1}" axis="0 -1 0" lower="-3.14159" upper="3.14159"/>
+  <xacro:bar name="link2" length="${l2}" mass="0.1" color="orange"/>
+  <xacro:rev name="joint3" parent="link2" child="link3" xyz="${l2} 0 0" axis="0 -1 0" lower="-3.14159" upper="3.14159"/>
+  <xacro:bar name="link3" length="${l3}" mass="0.08" color="blue"/>
+  <xacro:rev name="joint4" parent="link3" child="end_effector" xyz="${l3} 0 0" axis="0 -1 0" lower="-3.14159" upper="3.14159"/>
+
+  <!-- gripper dimensions: keep total length lg to tool_tip so FK/IK remain exact -->
+  <xacro:property name="palm_len" value="${0.020 if int(lab) == 2 else 0.040}"/>
+  <xacro:property name="jaw_len"  value="${lg + 0.016 - palm_len}"/>
+  <xacro:property name="jaw_a0"   value="${-0.27 if int(lab) == 2 else -0.53}"/>
+
+  <!-- gripper body (end effector): wide palm + fixed upper/left jaw (+Y) -->
+  <link name="end_effector">
+    <visual><origin xyz="${palm_len/2} 0 0"/><geometry><box size="${palm_len} 0.112 0.036"/></geometry><material name="green"/></visual>
+    <collision><origin xyz="${palm_len/2} 0 0"/><geometry><box size="${palm_len} 0.112 0.036"/></geometry></collision>
+    <visual><origin xyz="${palm_len + jaw_len/2} 0.032 0"/><geometry><box size="${jaw_len} 0.016 0.034"/></geometry><material name="green"/></visual>
+    <collision><origin xyz="${palm_len + jaw_len/2} 0.032 0"/><geometry><box size="${jaw_len} 0.016 0.034"/></geometry></collision>
+    <xacro:box_inertial m="0.06" x="${lg}" y="0.09" z="0.034" ox="${lg*0.4}"/>
+  </link>
+  <gazebo reference="end_effector">
+    <mu1>2.0</mu1><mu2>2.0</mu2>
+  </gazebo>
+
+  <!-- movable lower/right jaw: angled outward at 0 (open), closes inward onto the 4 cm ball at ~0.85..1.0 -->
+  <link name="gripper_finger">
+    <visual><origin xyz="${jaw_len/2} 0 0"/><geometry><box size="${jaw_len} 0.016 0.034"/></geometry><material name="orange"/></visual>
+    <collision><origin xyz="${jaw_len/2} 0 0"/><geometry><box size="${jaw_len} 0.016 0.034"/></geometry></collision>
+    <xacro:box_inertial m="0.02" x="${jaw_len}" y="0.016" z="0.034" ox="${jaw_len/2}"/>
+  </link>
+  <gazebo reference="gripper_finger">
+    <mu1>2.0</mu1><mu2>2.0</mu2>
+  </gazebo>
+  <joint name="gripper_joint" type="revolute">
+    <parent link="end_effector"/><child link="gripper_finger"/>
+    <origin xyz="${palm_len} -0.048 0" rpy="0 0 ${jaw_a0}"/><axis xyz="0 0 1"/>
+    <limit lower="0.0" upper="1.0" effort="8.0" velocity="3.0"/>
+    <dynamics damping="0.1" friction="0.01"/>
+  </joint>
+
+  <!-- tip of the gripper (what FK/IK targets) -->
+  <link name="tool_tip">
+    <inertial><mass value="0.001"/><inertia ixx="1e-9" ixy="0" ixz="0" iyy="1e-9" iyz="0" izz="1e-9"/></inertial>
+  </link>
+  <joint name="tool_tip_fixed" type="fixed"><parent link="end_effector"/><child link="tool_tip"/><origin xyz="${lg} 0 0"/></joint>
+
+  <!-- ros2_control + Gazebo -->
+  <xacro:macro name="rc_joint" params="name">
+    <joint name="${name}">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+  <ros2_control name="GazeboSystem" type="system">
+    <hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>
+    <xacro:rc_joint name="joint1"/><xacro:rc_joint name="joint2"/><xacro:rc_joint name="joint3"/>
+    <xacro:rc_joint name="joint4"/><xacro:rc_joint name="gripper_joint"/>
+  </ros2_control>
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(find arm_description)/config/controllers.yaml</parameters>
+    </plugin>
+  </gazebo>
+</robot>

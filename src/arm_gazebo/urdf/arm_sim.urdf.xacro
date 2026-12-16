@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- Simulation wrapper around the pure arm URDF: adds Gazebo-only DetachableJoint
+     plugins for the world balls when balls:=true, with initial_attach=false. -->
+<robot name="arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="balls" default="true"/>
+  <xacro:include filename="$(find arm_description)/urdf/arm.urdf.xacro"/>
+
+  <xacro:if value="$(arg balls)">
+    <xacro:macro name="ball_joint" params="ball">
+      <gazebo>
+        <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+          <parent_link>end_effector</parent_link>
+          <child_model>${ball}</child_model>
+          <child_link>ball_link</child_link>
+          <initial_attach>false</initial_attach>
+          <attach_topic>/${ball}/attach</attach_topic>
+          <detach_topic>/${ball}/detach</detach_topic>
+        </plugin>
+      </gazebo>
+    </xacro:macro>
+    <xacro:ball_joint ball="ball_1"/>
+    <xacro:ball_joint ball="ball_2"/>
+    <xacro:ball_joint ball="ball_3"/>
+  </xacro:if>
+</robot>

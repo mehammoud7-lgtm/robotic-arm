@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>arm_control</name><version>0.1.0</version>
+  <description>Trajectory publisher node and slider GUI</description>
+  <maintainer email="student@example.com">student</maintainer><license>MIT</license>
+  <depend>rclpy</depend><depend>tf2_ros_py</depend><depend>tf2_msgs</depend><depend>sensor_msgs</depend><depend>std_msgs</depend><depend>trajectory_msgs</depend><exec_depend>python3-tk</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
